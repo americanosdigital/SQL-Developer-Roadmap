@@ -33,149 +33,118 @@
 
 # SQL Developer Roadmap
 
-Repositório de estudos práticos para desenvolver conhecimentos em **SQL Server e T-SQL**, dos fundamentos a conceitos intermediários de desenvolvimento, otimização e integração de bancos de dados.
+Repositório de estudos práticos dedicado ao desenvolvimento de conhecimentos em **Microsoft SQL Server e T-SQL**, abrangendo desde os fundamentos até conceitos intermediários e avançados de desenvolvimento, modelagem, otimização, segurança e integração de bancos de dados.
+
+O projeto tem como objetivo consolidar conhecimentos técnicos por meio de exercícios práticos, exemplos de código e documentação organizada, servindo também como parte do meu portfólio profissional.
 
 ## Objetivo
 
-Construir uma base sólida e demonstrável em SQL Server, desenvolvendo habilidades relevantes para atuar como **SQL Developer**, com foco em consultas, programação T-SQL, modelagem, performance, segurança e integração com aplicações.
+Construir uma base sólida e demonstrável em SQL Server, desenvolvendo habilidades relevantes para atuar como **SQL Developer**, com foco em:
+
+- Consultas SQL e T-SQL.
+- Manipulação e análise de dados.
+- Stored Procedures, Functions e Triggers.
+- Modelagem e relacionamentos entre tabelas.
+- Performance e otimização de consultas.
+- Transações e segurança de bancos de dados.
+- Integração de SQL Server com aplicações .NET.
+- Processos de importação, exportação e ETL.
 
 ## Tecnologias e ferramentas
+
 - Microsoft SQL Server
 - SQL Server Management Studio (SSMS)
-- T-SQL
+- Transact-SQL (T-SQL)
 - Git e GitHub
+- C# e .NET (integração com aplicações)
 
 ## Roadmap de aprendizado
 
-O roadmap está planejado em **6 módulos**, desenvolvidos e validados progressivamente.
+O projeto está organizado em **6 módulos**, com documentação em Markdown e scripts SQL para execução prática no SQL Server.
 
-| Status | Módulo | Conteúdo |
-|---|---|---|
-| Concluído | **Módulo 01 – Fundamentos de SQL** | Databases, tabelas, tipos de dados, CRUD, filtros, agregações, relacionamentos, JOINs, subqueries, views, índices, transações e stored procedures |
-| Concluído | **Módulo 02 – Consultas SQL Intermediárias** | CASE, CTEs, UNION, window functions, ranking, PARTITION BY, APPLY e paginação |
-| Concluído | **Módulo 03 – Programação SQL e Objetos do Banco** | Variáveis, controle de fluxo, stored procedures, funções, triggers, tabelas temporárias, tratamento de erros e Dynamic SQL |
-| Concluído | **Módulo 04 – Performance e Otimização** | Execution plans, índices, estatísticas, análise e otimização de consultas |
-| Concluído | **Módulo 05 – Modelagem, Transações e Segurança** | Normalização, integridade referencial, ACID, isolamento, locks, deadlocks, permissões, backup e restore |
-| Concluído | **Módulo 06 – Integração, ETL e Projetos Práticos** | Importação e exportação, conceitos de ETL, integração com .NET, relatórios e projeto prático |
-
-> Os status refletem o andamento dos estudos e exercícios. Um módulo só será considerado concluído depois que seus exemplos forem executados e revisados.
+| Módulo                                       | Conteúdo                                                                                                                                  |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **01 – Fundamentos de SQL**                  | Criação de bancos e tabelas, tipos de dados, CRUD, filtros, agregações, JOINs, subqueries, views, índices, transações e stored procedures |
+| **02 – Consultas SQL Intermediárias**        | CASE, CTEs, UNION, Window Functions, ranking, PARTITION BY, APPLY e paginação                                                             |
+| **03 – Programação SQL e Objetos do Banco**  | Variáveis, controle de fluxo, procedures, functions, triggers, tabelas temporárias, tratamento de erros e Dynamic SQL                     |
+| **04 – Performance e Otimização**            | Execution Plans, índices, estatísticas, análise e otimização de consultas                                                                 |
+| **05 – Modelagem, Transações e Segurança**   | Normalização, integridade referencial, ACID, níveis de isolamento, locks, deadlocks, permissões, backup e restore                         |
+| **06 – Integração, ETL e Projetos Práticos** | Importação e exportação de dados, conceitos de ETL, integração com .NET, relatórios e projeto prático                                     |
 
 ## Estrutura do repositório
 
+A documentação está separada por idioma para facilitar a leitura e o acompanhamento dos estudos.
+
 ```text
 SQL-Developer-Roadmap/
+│
 ├── README.md
 ├── README-EN.md
+│
 ├── PT-BR/
-│   ├── Modulo-01-Fundamentos-de-SQL/
-│   ├── Modulo-02-Consultas-SQL/
-│   └── Modulo-03-Programacao-SQL/
+│   ├── README.md
+│   ├── docs/
+│   │   ├── Modulo-01-Fundamentos-de-SQL.md
+│   │   ├── Modulo-02-Consultas-SQL.md
+│   │   ├── Modulo-03-Programacao-SQL.md
+│   │   ├── Modulo-04-Performance-Otimizacao.md
+│   │   ├── Modulo-05-Modelagem-Transacoes-Seguranca.md
+│   │   └── Modulo-06-Integracao-ETL-Projeto-Pratico.md
+│   │
+│   └── scripts/
+│       └── arquivos SQL dos módulos
+│
 └── EN/
-    ├── Module-01-SQL-Fundamentals/
-    ├── Module-02-SQL-Queries/
-    └── Module-03-SQL-Programming/
+    ├── README.md
+    ├── docs/
+    │   ├── Module-01-SQL-Fundamentals.md
+    │   ├── Module-02-Intermediate-SQL-Queries.md
+    │   ├── Module-03-SQL-Programming.md
+    │   ├── Module-04-Performance-Optimization.md
+    │   ├── Module-05-Database-Design-Transactions-Security.md
+    │   └── Module-06-Integration-ETL-Practical-Project.md
+    │
+    └── scripts/
+        └── SQL module files
 ```
 
-Os nomes das pastas são uma sugestão. Mantenha os caminhos que já existem no repositório ou ajuste-os ao fazer o upload.
+*Observação: ajuste os nomes dos arquivos e caminhos acima caso sejam diferentes dos nomes utilizados nos pacotes finais.*
 
 ## Banco de dados utilizado
 
-Os exercícios utilizam o banco `SQLRoadmapTrainingDB`, criado no Módulo 01. Os módulos seguintes reutilizam as tabelas e os dados de treinamento desse banco.
+Os exercícios utilizam o banco de dados `SQLRoadmapTrainingDB`, criado no Módulo 01.
 
-Antes de executar um módulo, leia as instruções iniciais do respectivo arquivo `.sql` e confirme que os módulos anteriores necessários já foram executados.
+Os módulos seguintes reutilizam as tabelas e os dados de treinamento desse banco, permitindo desenvolver consultas e exercícios progressivamente.
 
-## Como utilizar
-1. Instale o Microsoft SQL Server e o SSMS.
-2. Abra o arquivo `.sql` correspondente ao módulo.
-3. Leia os comentários e execute uma aula por vez.
-4. Confira os resultados e mensagens do SSMS.
-5. Resolva os desafios propostos nos comentários.
-6. Registre sua evolução e mantenha os scripts atualizados no GitHub.
+Antes de executar cada módulo:
 
-## Idiomas
-- **PT-BR:** explicações e comentários em português.
-- **EN:** explanations and comments in English.
+1. Leia a documentação Markdown correspondente.
+2. Verifique os pré-requisitos.
+3. Abra o script SQL no SQL Server Management Studio.
+4. Execute as aulas seguindo a sequência proposta.
 
-As duas versões seguem a mesma sequência de aulas e os mesmos exemplos técnicos.
+## Como utilizar este projeto
+
+1. Clone ou faça o download deste repositório.
+2. Instale o Microsoft SQL Server e o SQL Server Management Studio (SSMS).
+3. Abra a documentação do módulo desejado.
+4. Execute os scripts SQL correspondentes, uma aula por vez.
+5. Analise os resultados e mensagens apresentados pelo SSMS.
+6. Resolva os exercícios propostos.
+7. Acompanhe sua evolução e registre suas contribuições no GitHub.
+
+## Documentação por idioma
+
+- [**Português (PT-BR)**](PT-BR/README.md) – documentação, explicações e exercícios em português.
+- [**English (EN)**](EN/README.md) – documentation, explanations, and exercises in English.
+
+As duas versões seguem a mesma sequência de módulos e os mesmos objetivos técnicos.
 
 ## Sobre o projeto
 
-Este é um projeto de aprendizado contínuo e portfólio. O objetivo é praticar SQL Server, documentar a evolução técnica e compartilhar exemplos que possam ser revisados por outros desenvolvedores e recrutadores.
+Este é um projeto de aprendizado contínuo e desenvolvimento profissional.
 
-
-## English ##
-
-# SQL Developer Roadmap
-
-A hands-on learning repository focused on developing **SQL Server and T-SQL** skills, from the fundamentals to intermediate concepts used in database development, optimization, and integration.
-
-## Objective
-
-Build a solid, demonstrable SQL Server foundation and develop skills relevant to working as a **SQL Developer**, with a focus on queries, T-SQL programming, database design, performance, security, and application integration.
-
-## Technologies and tools
-- Microsoft SQL Server
-- SQL Server Management Studio (SSMS)
-- T-SQL
-- Git and GitHub
-
-## Learning roadmap
-
-The roadmap is planned as **6 modules**, developed and validated progressively.
-
-| Status | Module | Topics |
-|---|---|---|
-| Completed | **Module 01 – SQL Fundamentals** | Databases, tables, data types, CRUD, filtering, aggregates, relationships, JOINs, subqueries, views, indexes, transactions, and stored procedures |
-| Completed | **Module 02 – Intermediate SQL Queries** | CASE, CTEs, UNION, window functions, ranking, PARTITION BY, APPLY, and pagination |
-| Completed | **Module 03 – SQL Programming and Database Objects** | Variables, control flow, stored procedures, functions, triggers, temporary tables, error handling, and Dynamic SQL |
-| Completed | **Module 04 – SQL Performance and Optimization** | Execution plans, indexes, statistics, query analysis, and optimization |
-| Completed | **Module 05 – Database Design, Transactions, and Security** | Normalization, referential integrity, ACID, isolation levels, locks, deadlocks, permissions, backup, and restore |
-| Completed | **Module 06 – Integration, ETL, and Practical Projects** | Data import and export, ETL concepts, .NET integration, reporting, and a practical project |
-
-> Status reflects learning and exercise progress. A module is considered completed only after its examples have been executed and reviewed.
-
-## Repository structure
-
-```text
-SQL-Developer-Roadmap/
-├── README.md
-├── README-EN.md
-├── PT-BR/
-│   ├── Modulo-01-Fundamentos-de-SQL/
-│   ├── Modulo-02-Consultas-SQL/
-│   └── Modulo-03-Programacao-SQL/
-└── EN/
-    ├── Module-01-SQL-Fundamentals/
-    ├── Module-02-SQL-Queries/
-    └── Module-03-SQL-Programming/
-```
-
-Folder names are a suggestion. Keep the paths already present in your repository or adjust them when uploading the files.
-
-## Database
-
-The exercises use the `SQLRoadmapTrainingDB` database created in Module 01. Later modules reuse the training tables and data from that database.
-
-Before running a module, read the instructions at the beginning of its `.sql` file and make sure any required previous modules have already been executed.
-
-## How to use this repository
-1. Install Microsoft SQL Server and SSMS.
-2. Open the `.sql` file for the module you want to study.
-3. Read the comments and execute one lesson at a time.
-4. Review the query results and SSMS messages.
-5. Complete the exercises described in the comments.
-6. Track your progress and keep the scripts updated on GitHub.
-
-## Languages
-- **PT-BR:** explanations and comments in Portuguese.
-- **EN:** explanations and comments in English.
-
-Both versions follow the same lesson sequence and technical examples.
-
-## About this project
-
-This is an ongoing learning and portfolio project. Its goal is to practice SQL Server, document technical progress, and share examples that can be reviewed by other developers and recruiters.
-
+Seu propósito é praticar SQL Server, consolidar conhecimentos em T-SQL, documentar a evolução técnica e compartilhar exemplos práticos que possam ser consultados por outros desenvolvedores, profissionais da área e recrutadores.
 
 
 --------------------------------------------------------------------------------------------------------------------------------------------------
@@ -208,4 +177,3 @@ This is an ongoing learning and portfolio project. Its goal is to practice SQL S
 
 </div>
 --------------------------------------------------------------------------------------------------------------------------------------------------
-
