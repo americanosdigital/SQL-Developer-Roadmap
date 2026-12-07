@@ -1,5 +1,4 @@
 
---------------------------------------------------------------------------------------------------------------------------------------------------
 <div>
 
 <hr />
@@ -28,7 +27,7 @@
 <hr />
 
 </div>
---------------------------------------------------------------------------------------------------------------------------------------------------
+
 
 # SQL Developer Roadmap — English
 
@@ -51,9 +50,7 @@ A practical SQL Server learning path using `SQLRoadmapTrainingDB`, progressing f
 - [Module 06 documentation](docs/Module_06.md) | 
 
 ## Support
-If this roadmap helps you, you can support the project through [PayPal](https://www.paypal.com/donate/?hosted_button_id=YUM9WDEBUMNXL) or [Buy Me a Coffee](https://www.buymeacoffee.com/americanosdigital).
 
---------------------------------------------------------------------------------------------------------------------------------------------------
 <div>
 
 <hr />
