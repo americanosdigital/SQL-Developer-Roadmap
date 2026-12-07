@@ -30,7 +30,7 @@
 </div>
 --------------------------------------------------------------------------------------------------------------------------------------------------
 
-# Module 06 — Integration ETL Practical Project EN
+# Module 02 — Intermediate SQL Queries EN
 
 > Database: `SQLRoadmapTrainingDB`  
 > Platform: SQL Server / SQL Server Management Studio (SSMS)
@@ -40,1161 +40,819 @@ Run the lessons in order, one section at a time. Copy each SQL block into SSMS a
 
 > The original `.sql` script is included in this package for direct execution in SSMS.
 
-============================================================
+===============================================================================
 SQL DEVELOPER ROADMAP
-## MODULE 06 - INTEGRATION, ETL AND PRACTICAL PROJECT
+## MODULE 02 — INTERMEDIATE SQL QUERIES
 
-Database: SQLRoadmapTrainingDB
-Lessons: 45 to 52
-============================================================
+Lessons 13 to 20
+===============================================================================
 
-PREREQUISITE:
-## Module 05 - Lesson 37.
+Database used: SQLRoadmapTrainingDB
+Prerequisite: complete Module 01 before running this module.
 
-Required tables:
-Roadmap_Customers
-Roadmap_Products
-Roadmap_SalesOrders
-Roadmap_SalesOrderItems
+IMPORTANT:
+- Run the lessons in order, one section at a time.
+- This module was developed for SQL Server / SSMS.
+- The main examples are read-only queries (SELECT).
+- Challenges are commented out so you can practice without changing data.
 
-Run one lesson at a time.
-============================================================
+===============================================================================
+INITIAL SETUP
+===============================================================================
 
 ```sql
 USE SQLRoadmapTrainingDB;
 GO
 
+SET NOCOUNT ON;
+GO
+
 ```
 
-============================================================
-### Lesson 45 - Etl Fundamentals And Staging Tables
-
-============================================================
-
-ETL means:
-E - Extract: retrieve data from the source.
-T - Transform: clean and transform data.
-L - Load: load data into the destination.
-
-Staging: an intermediate area that receives data
-before validation and final loading.
-
-1.1 - ETL execution control table.
+Verify that the required tables exist.
+The queries in this module use:
+Customers, Products, Orders, and OrderItems.
 
 ```sql
-IF OBJECT_ID('dbo.RoadmapETL_RunLog', 'U') IS NULL
+IF OBJECT_ID('dbo.Customers', 'U') IS NULL
+   OR OBJECT_ID('dbo.Products', 'U') IS NULL
+   OR OBJECT_ID('dbo.Orders', 'U') IS NULL
+   OR OBJECT_ID('dbo.OrderItems', 'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.RoadmapETL_RunLog
-    (
-        BatchId UNIQUEIDENTIFIER PRIMARY KEY,
-        StartedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
-        EndedAt DATETIME2 NULL,
-        Status VARCHAR(20) NOT NULL,
-        RowsExtracted INT NOT NULL DEFAULT 0,
-        RowsLoaded INT NOT NULL DEFAULT 0,
-        ErrorMessage NVARCHAR(2000) NULL
-    );
+    THROW 50001, 'One or more tables do not exist. Run Module 01 first.', 1;
 END;
 GO
 
 ```
 
-1.2 - Customer staging table.
+===============================================================================
+### Lesson 13 — Case When
 
-```sql
-IF OBJECT_ID('dbo.RoadmapETL_StgCustomers', 'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.RoadmapETL_StgCustomers
-    (
-        StagingId BIGINT IDENTITY(1,1) PRIMARY KEY,
-        BatchId UNIQUEIDENTIFIER NOT NULL,
-        SourceCustomerId INT NOT NULL,
-        FullName NVARCHAR(100) NULL,
-        Email NVARCHAR(150) NULL,
-        ExtractedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
-    );
-END;
-GO
-
-```
-
-1.3 - Product staging table.
-
-```sql
-IF OBJECT_ID('dbo.RoadmapETL_StgProducts', 'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.RoadmapETL_StgProducts
-    (
-        StagingId BIGINT IDENTITY(1,1) PRIMARY KEY,
-        BatchId UNIQUEIDENTIFIER NOT NULL,
-        SourceProductId INT NOT NULL,
-        ProductName NVARCHAR(150) NULL,
-        UnitPrice DECIMAL(10,2) NULL,
-        StockQuantity INT NULL,
-        ExtractedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
-    );
-END;
-GO
-
-```
-
-1.4 - Sales item staging table.
-
-```sql
-IF OBJECT_ID('dbo.RoadmapETL_StgSales', 'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.RoadmapETL_StgSales
-    (
-        StagingId BIGINT IDENTITY(1,1) PRIMARY KEY,
-        BatchId UNIQUEIDENTIFIER NOT NULL,
-        SourceOrderItemId INT NOT NULL,
-        SourceOrderId INT NOT NULL,
-        SourceCustomerId INT NOT NULL,
-        SourceProductId INT NOT NULL,
-        OrderDate DATETIME2 NOT NULL,
-        OrderStatus VARCHAR(20) NOT NULL,
-        Quantity INT NULL,
-        UnitPrice DECIMAL(10,2) NULL,
-        ExtractedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
-    );
-END;
-GO
-
-```
-
-1.5 - Customer dimension.
-
-```sql
-IF OBJECT_ID('dbo.RoadmapETL_DimCustomer', 'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.RoadmapETL_DimCustomer
-    (
-        CustomerKey INT IDENTITY(1,1) PRIMARY KEY,
-        SourceCustomerId INT NOT NULL UNIQUE,
-        FullName NVARCHAR(100) NOT NULL,
-        Email NVARCHAR(150) NOT NULL,
-        LastUpdatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
-    );
-END;
-GO
-
-```
-
-1.6 - Product dimension.
-
-```sql
-IF OBJECT_ID('dbo.RoadmapETL_DimProduct', 'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.RoadmapETL_DimProduct
-    (
-        ProductKey INT IDENTITY(1,1) PRIMARY KEY,
-        SourceProductId INT NOT NULL UNIQUE,
-        ProductName NVARCHAR(150) NOT NULL,
-        UnitPrice DECIMAL(10,2) NOT NULL,
-        LastUpdatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
-    );
-END;
-GO
-
-```
-
-1.7 - Sales fact table.
-
-```sql
-IF OBJECT_ID('dbo.RoadmapETL_FactSales', 'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.RoadmapETL_FactSales
-    (
-        SalesKey BIGINT IDENTITY(1,1) PRIMARY KEY,
-        SourceOrderItemId INT NOT NULL UNIQUE,
-        SourceOrderId INT NOT NULL,
-        CustomerKey INT NOT NULL,
-        ProductKey INT NOT NULL,
-        OrderDate DATETIME2 NOT NULL,
-        Quantity INT NOT NULL,
-        UnitPrice DECIMAL(10,2) NOT NULL,
-        TotalAmount AS
-            (CONVERT(DECIMAL(12,2), Quantity * UnitPrice)) PERSISTED,
-
-        CONSTRAINT FK_RoadmapETL_Fact_Customer
-            FOREIGN KEY (CustomerKey)
-            REFERENCES dbo.RoadmapETL_DimCustomer(CustomerKey),
-
-        CONSTRAINT FK_RoadmapETL_Fact_Product
-            FOREIGN KEY (ProductKey)
-            REFERENCES dbo.RoadmapETL_DimProduct(ProductKey),
-
-        CONSTRAINT CK_RoadmapETL_Fact_Quantity
-            CHECK (Quantity > 0),
-
-        CONSTRAINT CK_RoadmapETL_Fact_Price
-            CHECK (UnitPrice >= 0)
-    );
-END;
-GO
-
-```
-
-1.8 - Rejected records table.
-
-```sql
-IF OBJECT_ID('dbo.RoadmapETL_RejectedRows', 'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.RoadmapETL_RejectedRows
-    (
-        RejectedId BIGINT IDENTITY(1,1) PRIMARY KEY,
-        BatchId UNIQUEIDENTIFIER NOT NULL,
-        EntityName VARCHAR(50) NOT NULL,
-        SourceRecordId INT NULL,
-        RejectionReason NVARCHAR(500) NOT NULL,
-        RejectedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
-    );
-END;
-GO
-
-```
-
-Check the created structure.
-
-```sql
-SELECT name
-FROM sys.tables
-WHERE name LIKE 'RoadmapETL_%'
-ORDER BY name;
-GO
-
-```
-
-============================================================
-### Lesson 46 - Data Import And Data Quality
-
-============================================================
-
-Before loading data, validate:
-- Required fields.
-- NULL values.
-- Duplicate values.
-- Valid prices and quantities.
-- Existing relationships.
-
-The example below creates a staging batch
-from the source tables.
-
-```sql
-DECLARE @BatchId UNIQUEIDENTIFIER = NEWID();
-
-INSERT INTO dbo.RoadmapETL_RunLog (BatchId, Status)
-VALUES (@BatchId, 'Started');
-
-INSERT INTO dbo.RoadmapETL_StgCustomers
-    (BatchId, SourceCustomerId, FullName, Email)
-SELECT
-    @BatchId,
-    CustomerId,
-    FullName,
-    Email
-FROM dbo.Roadmap_Customers;
-
-INSERT INTO dbo.RoadmapETL_StgProducts
-    (BatchId, SourceProductId, ProductName, UnitPrice, StockQuantity)
-SELECT
-    @BatchId,
-    ProductId,
-    ProductName,
-    UnitPrice,
-    StockQuantity
-FROM dbo.Roadmap_Products;
-
-INSERT INTO dbo.RoadmapETL_StgSales
-(
-    BatchId,
-    SourceOrderItemId,
-    SourceOrderId,
-    SourceCustomerId,
-    SourceProductId,
-    OrderDate,
-    OrderStatus,
-    Quantity,
-    UnitPrice
-)
-SELECT
-    @BatchId,
-    oi.OrderItemId,
-    o.OrderId,
-    o.CustomerId,
-    oi.ProductId,
-    o.OrderDate,
-    o.OrderStatus,
-    oi.Quantity,
-    oi.UnitPrice
-FROM dbo.Roadmap_SalesOrderItems oi
-INNER JOIN dbo.Roadmap_SalesOrders o
-    ON oi.OrderId = o.OrderId;
-
-UPDATE dbo.RoadmapETL_RunLog
-SET
-    RowsExtracted =
-        (SELECT COUNT(*) FROM dbo.RoadmapETL_StgCustomers
-         WHERE BatchId = @BatchId)
-        +
-        (SELECT COUNT(*) FROM dbo.RoadmapETL_StgProducts
-         WHERE BatchId = @BatchId)
-        +
-        (SELECT COUNT(*) FROM dbo.RoadmapETL_StgSales
-         WHERE BatchId = @BatchId),
-    EndedAt = SYSDATETIME(),
-    Status = 'Extracted'
-WHERE BatchId = @BatchId;
-
-SELECT @BatchId AS CreatedBatchId;
-GO
-
-```
-
-Check customer staging data quality.
-
-```sql
-SELECT *
-FROM dbo.RoadmapETL_StgCustomers
-WHERE FullName IS NULL
-   OR LTRIM(RTRIM(FullName)) = ''
-   OR Email IS NULL
-   OR LTRIM(RTRIM(Email)) = '';
-GO
-
-SELECT *
-FROM dbo.RoadmapETL_StgProducts
-WHERE ProductName IS NULL
-   OR UnitPrice IS NULL
-   OR UnitPrice < 0
-   OR StockQuantity IS NULL
-   OR StockQuantity < 0;
-GO
-
-SELECT *
-FROM dbo.RoadmapETL_StgSales
-WHERE Quantity IS NULL
-   OR Quantity <= 0
-   OR UnitPrice IS NULL
-   OR UnitPrice < 0;
-GO
-
-```
-
-Example of duplicate email validation.
-
-```sql
-SELECT
-    Email,
-    COUNT(*) AS DuplicateCount
-FROM dbo.RoadmapETL_StgCustomers
-GROUP BY Email
-HAVING COUNT(*) > 1;
-GO
-
-```
-
-CSV IMPORT - EXAMPLE
-
-BULK INSERT requires a file accessible to the SQL Server
-service and appropriate permissions. Adjust the file path
-and format before running.
-
-Example command - do not execute without adapting it:
-
-BULK INSERT dbo.RoadmapETL_StgCustomers
-FROM 'C:\SQLImports\Customers.csv'
-WITH
-(
-FIRSTROW = 2,
-FIELDTERMINATOR = ',',
-ROWTERMINATOR = '0x0a',
-CODEPAGE = '65001',
-TABLOCK
-);
-GO
-
-============================================================
-### Lesson 47 - Incremental Loading And Dimension Updates
-
-============================================================
-
-Incremental loading:
-- Updates records that already exist.
-- Inserts new records.
-- Avoids reloading the entire destination table.
-
-This example uses the latest batch.
-
-```sql
-DECLARE @LatestBatchId UNIQUEIDENTIFIER;
-
-SELECT TOP (1) @LatestBatchId = BatchId
-FROM dbo.RoadmapETL_RunLog
-WHERE Status = 'Extracted'
-ORDER BY StartedAt DESC;
-
-IF @LatestBatchId IS NOT NULL
-BEGIN
-```
-
-Update existing customers.
-
-```sql
-    UPDATE target
-    SET
-        target.FullName = source.FullName,
-        target.Email = source.Email,
-        target.LastUpdatedAt = SYSDATETIME()
-    FROM dbo.RoadmapETL_DimCustomer target
-    INNER JOIN dbo.RoadmapETL_StgCustomers source
-        ON target.SourceCustomerId = source.SourceCustomerId
-    WHERE source.BatchId = @LatestBatchId
-      AND source.FullName IS NOT NULL
-      AND source.Email IS NOT NULL;
-
-```
-
-Insert new customers.
-
-```sql
-    INSERT INTO dbo.RoadmapETL_DimCustomer
-        (SourceCustomerId, FullName, Email)
-    SELECT
-        source.SourceCustomerId,
-        source.FullName,
-        source.Email
-    FROM dbo.RoadmapETL_StgCustomers source
-    WHERE source.BatchId = @LatestBatchId
-      AND source.FullName IS NOT NULL
-      AND source.Email IS NOT NULL
-      AND NOT EXISTS
-      (
-          SELECT 1
-          FROM dbo.RoadmapETL_DimCustomer target
-          WHERE target.SourceCustomerId = source.SourceCustomerId
-      );
-
-```
-
-Update existing products.
-
-```sql
-    UPDATE target
-    SET
-        target.ProductName = source.ProductName,
-        target.UnitPrice = source.UnitPrice,
-        target.LastUpdatedAt = SYSDATETIME()
-    FROM dbo.RoadmapETL_DimProduct target
-    INNER JOIN dbo.RoadmapETL_StgProducts source
-        ON target.SourceProductId = source.SourceProductId
-    WHERE source.BatchId = @LatestBatchId
-      AND source.ProductName IS NOT NULL
-      AND source.UnitPrice >= 0;
-
-```
-
-Insert new products.
-
-```sql
-    INSERT INTO dbo.RoadmapETL_DimProduct
-        (SourceProductId, ProductName, UnitPrice)
-    SELECT
-        source.SourceProductId,
-        source.ProductName,
-        source.UnitPrice
-    FROM dbo.RoadmapETL_StgProducts source
-    WHERE source.BatchId = @LatestBatchId
-      AND source.ProductName IS NOT NULL
-      AND source.UnitPrice >= 0
-      AND NOT EXISTS
-      (
-          SELECT 1
-          FROM dbo.RoadmapETL_DimProduct target
-          WHERE target.SourceProductId = source.SourceProductId
-      );
-END;
-GO
-
-SELECT * FROM dbo.RoadmapETL_DimCustomer;
-SELECT * FROM dbo.RoadmapETL_DimProduct;
-GO
-
-```
-
-============================================================
-### Lesson 48 - Fact Tables And Analytical Modeling
-
-============================================================
-
-A fact table stores business events or measures.
-Dimensions provide context for analyzing those events.
-
-In this project:
-- FactSales: sales.
-- DimCustomer: customers.
-- DimProduct: products.
-
-```sql
-DECLARE @LatestBatchId UNIQUEIDENTIFIER;
-
-SELECT TOP (1) @LatestBatchId = BatchId
-FROM dbo.RoadmapETL_RunLog
-WHERE Status = 'Extracted'
-ORDER BY StartedAt DESC;
-
-IF @LatestBatchId IS NOT NULL
-BEGIN
-    INSERT INTO dbo.RoadmapETL_FactSales
-    (
-        SourceOrderItemId,
-        SourceOrderId,
-        CustomerKey,
-        ProductKey,
-        OrderDate,
-        Quantity,
-        UnitPrice
-    )
-    SELECT
-        s.SourceOrderItemId,
-        s.SourceOrderId,
-        c.CustomerKey,
-        p.ProductKey,
-        s.OrderDate,
-        s.Quantity,
-        s.UnitPrice
-    FROM dbo.RoadmapETL_StgSales s
-    INNER JOIN dbo.RoadmapETL_DimCustomer c
-        ON s.SourceCustomerId = c.SourceCustomerId
-    INNER JOIN dbo.RoadmapETL_DimProduct p
-        ON s.SourceProductId = p.SourceProductId
-    WHERE s.BatchId = @LatestBatchId
-      AND s.Quantity > 0
-      AND s.UnitPrice >= 0
-      AND NOT EXISTS
-      (
-          SELECT 1
-          FROM dbo.RoadmapETL_FactSales f
-          WHERE f.SourceOrderItemId = s.SourceOrderItemId
-      );
-END;
-GO
-
-```
-
-Query the analytical model.
-
-```sql
-SELECT
-    f.SalesKey,
-    f.SourceOrderId,
-    c.FullName AS CustomerName,
-    p.ProductName,
-    f.OrderDate,
-    f.Quantity,
-    f.UnitPrice,
-    f.TotalAmount
-FROM dbo.RoadmapETL_FactSales f
-INNER JOIN dbo.RoadmapETL_DimCustomer c
-    ON f.CustomerKey = c.CustomerKey
-INNER JOIN dbo.RoadmapETL_DimProduct p
-    ON f.ProductKey = p.ProductKey
-ORDER BY f.OrderDate DESC;
-GO
-
-```
-
-============================================================
-### Lesson 49 - Stored Procedure For Etl Processing
-
-============================================================
-
-The procedure below automates:
-1. Extraction.
-2. Staging.
-3. Validation.
-4. Dimension updates and inserts.
-5. Fact table loading.
-6. Audit logging.
-
-The process uses a transaction to protect
-the loading operations.
-
-```sql
-CREATE OR ALTER PROCEDURE dbo.RoadmapETL_RunSalesLoad
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SET XACT_ABORT ON;
-
-    DECLARE @BatchId UNIQUEIDENTIFIER = NEWID();
-    DECLARE @RowsExtracted INT = 0;
-    DECLARE @RowsLoaded INT = 0;
-
-    INSERT INTO dbo.RoadmapETL_RunLog (BatchId, Status)
-    VALUES (@BatchId, 'Started');
-
-    BEGIN TRY
-        BEGIN TRANSACTION;
-
-```
-
-Extract customers.
-
-```sql
-        INSERT INTO dbo.RoadmapETL_StgCustomers
-            (BatchId, SourceCustomerId, FullName, Email)
-        SELECT
-            @BatchId, CustomerId, FullName, Email
-        FROM dbo.Roadmap_Customers;
-
-        SET @RowsExtracted += @@ROWCOUNT;
-
-```
-
-Extract products.
-
-```sql
-        INSERT INTO dbo.RoadmapETL_StgProducts
-            (BatchId, SourceProductId, ProductName, UnitPrice, StockQuantity)
-        SELECT
-            @BatchId, ProductId, ProductName, UnitPrice, StockQuantity
-        FROM dbo.Roadmap_Products;
-
-        SET @RowsExtracted += @@ROWCOUNT;
-
-```
-
-Extract sales.
-
-```sql
-        INSERT INTO dbo.RoadmapETL_StgSales
-        (
-            BatchId, SourceOrderItemId, SourceOrderId,
-            SourceCustomerId, SourceProductId, OrderDate,
-            OrderStatus, Quantity, UnitPrice
-        )
-        SELECT
-            @BatchId,
-            oi.OrderItemId,
-            o.OrderId,
-            o.CustomerId,
-            oi.ProductId,
-            o.OrderDate,
-            o.OrderStatus,
-            oi.Quantity,
-            oi.UnitPrice
-        FROM dbo.Roadmap_SalesOrderItems oi
-        INNER JOIN dbo.Roadmap_SalesOrders o
-            ON oi.OrderId = o.OrderId;
-
-        SET @RowsExtracted += @@ROWCOUNT;
-
-```
-
-Register rejected customer records.
-
-```sql
-        INSERT INTO dbo.RoadmapETL_RejectedRows
-            (BatchId, EntityName, SourceRecordId, RejectionReason)
-        SELECT
-            @BatchId,
-            'Customer',
-            SourceCustomerId,
-            'Missing name or email.'
-        FROM dbo.RoadmapETL_StgCustomers
-        WHERE BatchId = @BatchId
-          AND
-          (
-              FullName IS NULL
-              OR LTRIM(RTRIM(FullName)) = ''
-              OR Email IS NULL
-              OR LTRIM(RTRIM(Email)) = ''
-          );
-
-```
-
-Register rejected product records.
-
-```sql
-        INSERT INTO dbo.RoadmapETL_RejectedRows
-            (BatchId, EntityName, SourceRecordId, RejectionReason)
-        SELECT
-            @BatchId,
-            'Product',
-            SourceProductId,
-            'Invalid product name or price.'
-        FROM dbo.RoadmapETL_StgProducts
-        WHERE BatchId = @BatchId
-          AND
-          (
-              ProductName IS NULL
-              OR UnitPrice IS NULL
-              OR UnitPrice < 0
-          );
-
-```
-
-Update existing customers.
-
-```sql
-        UPDATE target
-        SET
-            target.FullName = source.FullName,
-            target.Email = source.Email,
-            target.LastUpdatedAt = SYSDATETIME()
-        FROM dbo.RoadmapETL_DimCustomer target
-        INNER JOIN dbo.RoadmapETL_StgCustomers source
-            ON target.SourceCustomerId = source.SourceCustomerId
-        WHERE source.BatchId = @BatchId
-          AND source.FullName IS NOT NULL
-          AND source.Email IS NOT NULL;
-
-```
-
-Insert new customers.
-
-```sql
-        INSERT INTO dbo.RoadmapETL_DimCustomer
-            (SourceCustomerId, FullName, Email)
-        SELECT
-            s.SourceCustomerId, s.FullName, s.Email
-        FROM dbo.RoadmapETL_StgCustomers s
-        WHERE s.BatchId = @BatchId
-          AND s.FullName IS NOT NULL
-          AND s.Email IS NOT NULL
-          AND NOT EXISTS
-          (
-              SELECT 1
-              FROM dbo.RoadmapETL_DimCustomer d
-              WHERE d.SourceCustomerId = s.SourceCustomerId
-          );
-
-```
-
-Update existing products.
-
-```sql
-        UPDATE target
-        SET
-            target.ProductName = source.ProductName,
-            target.UnitPrice = source.UnitPrice,
-            target.LastUpdatedAt = SYSDATETIME()
-        FROM dbo.RoadmapETL_DimProduct target
-        INNER JOIN dbo.RoadmapETL_StgProducts source
-            ON target.SourceProductId = source.SourceProductId
-        WHERE source.BatchId = @BatchId
-          AND source.ProductName IS NOT NULL
-          AND source.UnitPrice >= 0;
-
-```
-
-Insert new products.
-
-```sql
-        INSERT INTO dbo.RoadmapETL_DimProduct
-            (SourceProductId, ProductName, UnitPrice)
-        SELECT
-            s.SourceProductId, s.ProductName, s.UnitPrice
-        FROM dbo.RoadmapETL_StgProducts s
-        WHERE s.BatchId = @BatchId
-          AND s.ProductName IS NOT NULL
-          AND s.UnitPrice >= 0
-          AND NOT EXISTS
-          (
-              SELECT 1
-              FROM dbo.RoadmapETL_DimProduct d
-              WHERE d.SourceProductId = s.SourceProductId
-          );
-
-```
-
-Load the fact table without duplicating source items.
-
-```sql
-        INSERT INTO dbo.RoadmapETL_FactSales
-        (
-            SourceOrderItemId,
-            SourceOrderId,
-            CustomerKey,
-            ProductKey,
-            OrderDate,
-            Quantity,
-            UnitPrice
-        )
-        SELECT
-            s.SourceOrderItemId,
-            s.SourceOrderId,
-            c.CustomerKey,
-            p.ProductKey,
-            s.OrderDate,
-            s.Quantity,
-            s.UnitPrice
-        FROM dbo.RoadmapETL_StgSales s
-        INNER JOIN dbo.RoadmapETL_DimCustomer c
-            ON s.SourceCustomerId = c.SourceCustomerId
-        INNER JOIN dbo.RoadmapETL_DimProduct p
-            ON s.SourceProductId = p.SourceProductId
-        WHERE s.BatchId = @BatchId
-          AND s.Quantity > 0
-          AND s.UnitPrice >= 0
-          AND NOT EXISTS
-          (
-              SELECT 1
-              FROM dbo.RoadmapETL_FactSales f
-              WHERE f.SourceOrderItemId = s.SourceOrderItemId
-          );
-
-        SET @RowsLoaded = @@ROWCOUNT;
-
-        COMMIT TRANSACTION;
-
-        UPDATE dbo.RoadmapETL_RunLog
-        SET
-            EndedAt = SYSDATETIME(),
-            Status = 'Succeeded',
-            RowsExtracted = @RowsExtracted,
-            RowsLoaded = @RowsLoaded
-        WHERE BatchId = @BatchId;
-
-        SELECT
-            @BatchId AS BatchId,
-            @RowsExtracted AS RowsExtracted,
-            @RowsLoaded AS RowsLoaded,
-            'Succeeded' AS Status;
-    END TRY
-    BEGIN CATCH
-        IF XACT_STATE() <> 0
-            ROLLBACK TRANSACTION;
-
-        UPDATE dbo.RoadmapETL_RunLog
-        SET
-            EndedAt = SYSDATETIME(),
-            Status = 'Failed',
-            RowsExtracted = @RowsExtracted,
-            RowsLoaded = 0,
-            ErrorMessage = ERROR_MESSAGE()
-        WHERE BatchId = @BatchId;
-
-        THROW;
-    END CATCH;
-END;
-GO
-
-```
-
-============================================================
-### Lesson 50 - Auditing, Monitoring And Error Handling
-
-============================================================
-
-The loading procedure records:
-- Batch identifier.
-- Execution start and end.
-- Status.
-- Extracted row count.
-- Loaded row count.
-- Error message.
-
-Run the ETL process.
-
-```sql
-EXEC dbo.RoadmapETL_RunSalesLoad;
-GO
-
-```
-
-Execution history.
-
-```sql
-SELECT
-    BatchId,
-    StartedAt,
-    EndedAt,
-    Status,
-    RowsExtracted,
-    RowsLoaded,
-    ErrorMessage
-FROM dbo.RoadmapETL_RunLog
-ORDER BY StartedAt DESC;
-GO
-
-```
-
-Rejected records.
-
-```sql
-SELECT *
-FROM dbo.RoadmapETL_RejectedRows
-ORDER BY RejectedAt DESC;
-GO
-
-```
-
-Number of records in each destination table.
-
-```sql
-SELECT 'Customers' AS Entity, COUNT(*) AS TotalRows
-FROM dbo.RoadmapETL_DimCustomer
-UNION ALL
-SELECT 'Products', COUNT(*)
-FROM dbo.RoadmapETL_DimProduct
-UNION ALL
-SELECT 'Sales', COUNT(*)
-FROM dbo.RoadmapETL_FactSales;
-GO
-
-```
-
-============================================================
-### Lesson 51 - Sql Server Integration With .Net Applications
-
-============================================================
-
-.NET applications can access SQL Server using:
-- ADO.NET.
-- Microsoft.Data.SqlClient.
-- Entity Framework Core.
-- Stored procedures.
-
-Best practice:
-Use parameters instead of concatenating values
-directly into SQL commands.
-
-```sql
-CREATE OR ALTER PROCEDURE dbo.RoadmapETL_GetSalesReport
-    @StartDate DATE,
-    @EndDate DATE,
-    @CustomerKey INT = NULL
-AS
-BEGIN
-    SET NOCOUNT ON;
-
-    IF @StartDate IS NULL OR @EndDate IS NULL
-        THROW 50010, 'Start date and end date are required.', 1;
-
-    IF @StartDate > @EndDate
-        THROW 50011, 'Start date cannot be greater than end date.', 1;
-
-    SELECT
-        c.CustomerKey,
-        c.FullName AS CustomerName,
-        p.ProductName,
-        CAST(f.OrderDate AS DATE) AS SaleDate,
-        SUM(f.Quantity) AS TotalQuantity,
-        SUM(f.TotalAmount) AS TotalSales
-    FROM dbo.RoadmapETL_FactSales f
-    INNER JOIN dbo.RoadmapETL_DimCustomer c
-        ON f.CustomerKey = c.CustomerKey
-    INNER JOIN dbo.RoadmapETL_DimProduct p
-        ON f.ProductKey = p.ProductKey
-    WHERE f.OrderDate >= @StartDate
-      AND f.OrderDate < DATEADD(DAY, 1, @EndDate)
-      AND (@CustomerKey IS NULL OR c.CustomerKey = @CustomerKey)
-    GROUP BY
-        c.CustomerKey,
-        c.FullName,
-        p.ProductName,
-        CAST(f.OrderDate AS DATE)
-    ORDER BY SaleDate DESC, CustomerName;
-END;
-GO
-
-```
-
-Procedure test.
-
-```sql
-EXEC dbo.RoadmapETL_GetSalesReport
-    @StartDate = '2020-01-01',
-    @EndDate = '2030-12-31',
-    @CustomerKey = NULL;
-GO
-
-```
-
-CONCEPTUAL C# EXAMPLE WITH Microsoft.Data.SqlClient
-
-using Microsoft.Data.SqlClient;
-using System.Data;
-
-using var connection = new SqlConnection(connectionString);
-
-using var command = new SqlCommand(
-"dbo.RoadmapETL_GetSalesReport",
-connection
-);
-
-command.CommandType = CommandType.StoredProcedure;
-
-command.Parameters.Add("@StartDate", SqlDbType.Date).Value =
-new DateTime(2026, 1, 1);
-
-command.Parameters.Add("@EndDate", SqlDbType.Date).Value =
-new DateTime(2026, 12, 31);
-
-command.Parameters.Add("@CustomerKey", SqlDbType.Int).Value =
-DBNull.Value;
-
-await connection.OpenAsync();
-
-using var reader = await command.ExecuteReaderAsync();
-
-while (await reader.ReadAsync())
-{
-Console.WriteLine(reader["CustomerName"]);
-Console.WriteLine(reader["TotalSales"]);
-}
-
-The connection string should be stored securely,
-for example, in protected configuration or a secret manager.
-Never place passwords directly in source code.
-
-============================================================
-### Lesson 52 - Final Project: Analytical Queries And Reporting
-
-============================================================
+===============================================================================
 
 Goal:
-Build queries that answer business questions:
-- How much revenue was generated?
-- Which products sold the most?
-- Which customers purchased the most?
-- What were the monthly sales?
+Create conditional classifications in query results without changing data.
 
-52.1 - Total sales.
+C# equivalent concept:
+if / else if / else
+
+13.1 Classify products by price range
 
 ```sql
 SELECT
-    COUNT(*) AS TotalSalesItems,
-    SUM(Quantity) AS TotalUnitsSold,
-    SUM(TotalAmount) AS TotalRevenue
-FROM dbo.RoadmapETL_FactSales;
+    ProductId,
+    ProductName,
+    Price,
+    CASE
+        WHEN Price >= 3000 THEN 'Premium Product'
+        WHEN Price >= 1000 THEN 'Intermediate Product'
+        ELSE 'Budget Product'
+    END AS PriceCategory
+FROM dbo.Products
+ORDER BY Price DESC;
 GO
 
 ```
 
-52.2 - Products with the highest revenue.
+13.2 Classify products by stock quantity
 
 ```sql
 SELECT
-    p.ProductName,
-    SUM(f.Quantity) AS UnitsSold,
-    SUM(f.TotalAmount) AS Revenue
-FROM dbo.RoadmapETL_FactSales f
-INNER JOIN dbo.RoadmapETL_DimProduct p
-    ON f.ProductKey = p.ProductKey
-GROUP BY p.ProductName
-ORDER BY Revenue DESC;
+    ProductId,
+    ProductName,
+    StockQuantity,
+    CASE
+        WHEN StockQuantity = 0 THEN 'Out of stock'
+        WHEN StockQuantity <= 10 THEN 'Low stock'
+        WHEN StockQuantity <= 30 THEN 'Medium stock'
+        ELSE 'High stock'
+    END AS StockStatus
+FROM dbo.Products
+ORDER BY StockQuantity;
 GO
 
 ```
 
-52.3 - Customers with the highest purchase volume.
+13.3 Combine CASE WHEN with AND
 
 ```sql
 SELECT
-    c.FullName AS CustomerName,
-    COUNT(DISTINCT f.SourceOrderId) AS TotalOrders,
-    SUM(f.TotalAmount) AS TotalPurchased
-FROM dbo.RoadmapETL_FactSales f
-INNER JOIN dbo.RoadmapETL_DimCustomer c
-    ON f.CustomerKey = c.CustomerKey
-GROUP BY c.FullName
-ORDER BY TotalPurchased DESC;
+    ProductName,
+    Price,
+    StockQuantity,
+    CASE
+        WHEN Price >= 3000 AND StockQuantity > 0
+            THEN 'Premium product available'
+        WHEN Price >= 3000 AND StockQuantity = 0
+            THEN 'Premium product unavailable'
+        WHEN StockQuantity = 0
+            THEN 'Unavailable'
+        ELSE 'Regular product'
+    END AS ProductStatus
+FROM dbo.Products;
 GO
 
 ```
 
-52.4 - Sales by month.
+13.4 Conditional aggregation: count available and unavailable products
 
 ```sql
 SELECT
-    YEAR(OrderDate) AS SalesYear,
-    MONTH(OrderDate) AS SalesMonth,
-    SUM(Quantity) AS UnitsSold,
-    SUM(TotalAmount) AS MonthlyRevenue
-FROM dbo.RoadmapETL_FactSales
-GROUP BY
-    YEAR(OrderDate),
-    MONTH(OrderDate)
-ORDER BY SalesYear, SalesMonth;
+    COUNT(*) AS TotalProducts,
+    SUM(CASE WHEN StockQuantity > 0 THEN 1 ELSE 0 END) AS AvailableProducts,
+    SUM(CASE WHEN StockQuantity = 0 THEN 1 ELSE 0 END) AS OutOfStockProducts
+FROM dbo.Products;
 GO
 
 ```
 
-52.5 - Create an index for date-based queries.
+13.5 Classify customers by status
 
 ```sql
-IF NOT EXISTS
+SELECT
+    CustomerId,
+    FullName,
+    Email,
+    IsActive,
+    CASE
+        WHEN IsActive = 1 THEN 'Active customer'
+        ELSE 'Inactive customer'
+    END AS CustomerStatus
+FROM dbo.Customers
+ORDER BY FullName;
+GO
+
+```
+
+CHALLENGE 13:
+Write a query returning ProductName, Price, StockQuantity, and two columns:
+1) PriceLevel: 'Premium' for price >= 4000; 'Intermediate' for price
+>= 1000; otherwise, 'Basic'.
+2) StockLevel: 'Unavailable' for stock = 0; 'Low' for stock between
+1 and 10; 'Available' for stock > 10.
+
+Write your solution below.
+
+SELECT ...
+FROM dbo.Products;
+GO
+
+===============================================================================
+### Lesson 14 — Cte (Common Table Expression)
+
+===============================================================================
+
+Goal:
+Organize complex queries into named blocks that can be referenced within
+a single SQL statement.
+
+A CTE starts with WITH and must be followed immediately by the statement
+that uses it.
+
+14.1 CTE to classify products by total inventory value
+
+```sql
+;WITH ProductInventory AS
 (
-    SELECT 1
-    FROM sys.indexes
-    WHERE name = 'IX_RoadmapETL_FactSales_OrderDate'
-      AND object_id = OBJECT_ID('dbo.RoadmapETL_FactSales')
+    SELECT
+        ProductId,
+        ProductName,
+        Price,
+        StockQuantity,
+        Price * StockQuantity AS InventoryValue
+    FROM dbo.Products
 )
-BEGIN
-    CREATE INDEX IX_RoadmapETL_FactSales_OrderDate
-    ON dbo.RoadmapETL_FactSales (OrderDate)
-    INCLUDE (CustomerKey, ProductKey, Quantity, UnitPrice);
-END;
+SELECT
+    ProductName,
+    Price,
+    StockQuantity,
+    InventoryValue
+FROM ProductInventory
+ORDER BY InventoryValue DESC;
 GO
 
 ```
 
-52.6 - Final reporting view.
+14.2 CTE to calculate each order total
 
 ```sql
-CREATE OR ALTER VIEW dbo.RoadmapETL_vw_SalesAnalytics
-AS
+;WITH OrderTotals AS
+(
+    SELECT
+        O.OrderId,
+        O.CustomerId,
+        O.OrderDate,
+        O.OrderStatus,
+        SUM(OI.Quantity * OI.UnitPrice) AS OrderTotal
+    FROM dbo.Orders AS O
+    INNER JOIN dbo.OrderItems AS OI
+        ON OI.OrderId = O.OrderId
+    GROUP BY
+        O.OrderId,
+        O.CustomerId,
+        O.OrderDate,
+        O.OrderStatus
+)
 SELECT
-    f.SalesKey,
-    f.SourceOrderId,
-    f.OrderDate,
-    c.FullName AS CustomerName,
-    p.ProductName,
-    f.Quantity,
-    f.UnitPrice,
-    f.TotalAmount
-FROM dbo.RoadmapETL_FactSales f
-INNER JOIN dbo.RoadmapETL_DimCustomer c
-    ON f.CustomerKey = c.CustomerKey
-INNER JOIN dbo.RoadmapETL_DimProduct p
-    ON f.ProductKey = p.ProductKey;
-GO
-
-SELECT *
-FROM dbo.RoadmapETL_vw_SalesAnalytics
+    OrderId,
+    CustomerId,
+    OrderDate,
+    OrderStatus,
+    OrderTotal
+FROM OrderTotals
 ORDER BY OrderDate DESC;
 GO
 
 ```
 
-============================================================
-## MODULE 06 REVIEW
+14.3 CTE to find customers who have placed orders
 
-============================================================
+```sql
+;WITH CustomersWithOrders AS
+(
+    SELECT DISTINCT CustomerId
+    FROM dbo.Orders
+)
+SELECT
+    C.CustomerId,
+    C.FullName,
+    C.Email
+FROM dbo.Customers AS C
+INNER JOIN CustomersWithOrders AS CWO
+    ON CWO.CustomerId = C.CustomerId
+ORDER BY C.FullName;
+GO
 
-### Lesson 45 - Etl And Staging Tables
+```
 
-### Lesson 46 - Data Import And Data Quality
+CHALLENGE 14:
+Create a CTE named CustomerOrderCount to count how many orders each customer
+has. Display CustomerId, FullName, and TotalOrders, including customers
+with no orders. Hint: use LEFT JOIN and COUNT(O.OrderId).
 
-### Lesson 47 - Incremental Loading And Dimensions
+===============================================================================
+### Lesson 15 — Union And Union All
 
-### Lesson 48 - Fact Tables And Analytical Modeling
+===============================================================================
 
-### Lesson 49 - Etl Stored Procedure
+Goal:
+Combine the results of two or more compatible queries.
 
-### Lesson 50 - Auditing And Monitoring
+Rules:
+- Each SELECT must return the same number of columns.
+- Corresponding columns must have compatible data types.
+- UNION removes duplicate rows.
+- UNION ALL keeps duplicate rows and usually avoids the cost of removing them.
 
-### Lesson 51 - .Net Integration
+15.1 UNION: combine customer names and product names
 
-### Lesson 52 - Final Project And Reporting
+```sql
+SELECT
+    FullName AS ItemName,
+    'Customer' AS ItemType
+FROM dbo.Customers
 
+UNION
 
-============================================================
-END OF MODULE 06
-============================================================
+SELECT
+    ProductName AS ItemName,
+    'Product' AS ItemType
+FROM dbo.Products
+ORDER BY ItemType, ItemName;
+GO
+
+```
+
+15.2 UNION ALL: combine pending and completed orders
+
+```sql
+SELECT
+    OrderId,
+    OrderDate,
+    OrderStatus
+FROM dbo.Orders
+WHERE OrderStatus = 'Pending'
+
+UNION ALL
+
+SELECT
+    OrderId,
+    OrderDate,
+    OrderStatus
+FROM dbo.Orders
+WHERE OrderStatus = 'Completed'
+ORDER BY OrderDate DESC;
+GO
+
+```
+
+15.3 UNION ALL with labels to create a simple summary
+
+```sql
+SELECT
+    'Customers' AS Category,
+    COUNT(*) AS TotalRecords
+FROM dbo.Customers
+
+UNION ALL
+
+SELECT
+    'Products',
+    COUNT(*)
+FROM dbo.Products
+
+UNION ALL
+
+SELECT
+    'Orders',
+    COUNT(*)
+FROM dbo.Orders;
+GO
+
+```
+
+CHALLENGE 15:
+Combine products with low stock (StockQuantity between 1 and 10) and
+out-of-stock products (StockQuantity = 0) in one query.
+Return ProductId, ProductName, and a StockGroup column.
+Use UNION ALL.
+
+===============================================================================
+### Lesson 16 — Window Functions
+
+===============================================================================
+
+Goal:
+Calculate values over a set of rows without reducing the result to a single
+row, as commonly happens with GROUP BY.
+
+OVER() defines the window of rows used by the function.
+
+16.1 Display each product and the total inventory value for all products
+
+```sql
+SELECT
+    ProductId,
+    ProductName,
+    Price,
+    StockQuantity,
+    Price * StockQuantity AS InventoryValue,
+    SUM(Price * StockQuantity) OVER () AS TotalInventoryValue
+FROM dbo.Products
+ORDER BY ProductName;
+GO
+
+```
+
+16.2 Calculate the average price and compare each product with the average
+
+```sql
+SELECT
+    ProductId,
+    ProductName,
+    Price,
+    AVG(Price) OVER () AS AverageProductPrice,
+    Price - AVG(Price) OVER () AS DifferenceFromAverage
+FROM dbo.Products
+ORDER BY Price DESC;
+GO
+
+```
+
+16.3 Calculate a running total of order items within each order
+
+```sql
+SELECT
+    OrderId,
+    OrderItemId,
+    ProductId,
+    Quantity,
+    UnitPrice,
+    Quantity * UnitPrice AS LineTotal,
+    SUM(Quantity * UnitPrice) OVER
+    (
+        PARTITION BY OrderId
+        ORDER BY OrderItemId
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) AS RunningOrderTotal
+FROM dbo.OrderItems
+ORDER BY OrderId, OrderItemId;
+GO
+
+```
+
+16.4 LAG: compare each order date with the customer's previous order date
+
+```sql
+SELECT
+    CustomerId,
+    OrderId,
+    OrderDate,
+    LAG(OrderDate) OVER
+    (
+        PARTITION BY CustomerId
+        ORDER BY OrderDate, OrderId
+    ) AS PreviousOrderDate
+FROM dbo.Orders
+ORDER BY CustomerId, OrderDate, OrderId;
+GO
+
+```
+
+CHALLENGE 16:
+Display each order and its total, along with a column showing the sum of
+all order totals. Use SUM(...) OVER().
+Hint: first calculate each order total in a CTE, then apply the window
+function to the CTE result.
+
+===============================================================================
+### Lesson 17 — Row_Number, Rank, And Dense_Rank
+
+===============================================================================
+
+Goal:
+Number and rank rows according to a sort order.
+
+Differences:
+- ROW_NUMBER: always generates a unique sequential number.
+- RANK: ties receive the same rank and leave gaps in the sequence.
+- DENSE_RANK: ties receive the same rank without leaving gaps.
+
+17.1 Compare the three functions when ranking product prices
+
+```sql
+SELECT
+    ProductName,
+    Price,
+    ROW_NUMBER() OVER (ORDER BY Price DESC, ProductId) AS RowNumberValue,
+    RANK() OVER (ORDER BY Price DESC) AS RankValue,
+    DENSE_RANK() OVER (ORDER BY Price DESC) AS DenseRankValue
+FROM dbo.Products
+ORDER BY Price DESC, ProductId;
+GO
+
+```
+
+17.2 Number each customer's orders from newest to oldest
+
+```sql
+SELECT
+    CustomerId,
+    OrderId,
+    OrderDate,
+    ROW_NUMBER() OVER
+    (
+        PARTITION BY CustomerId
+        ORDER BY OrderDate DESC, OrderId DESC
+    ) AS OrderSequence
+FROM dbo.Orders
+ORDER BY CustomerId, OrderSequence;
+GO
+
+```
+
+17.3 Return only the most recent order for each customer
+
+```sql
+;WITH RankedOrders AS
+(
+    SELECT
+        CustomerId,
+        OrderId,
+        OrderDate,
+        OrderStatus,
+        ROW_NUMBER() OVER
+        (
+            PARTITION BY CustomerId
+            ORDER BY OrderDate DESC, OrderId DESC
+        ) AS RowNum
+    FROM dbo.Orders
+)
+SELECT
+    CustomerId,
+    OrderId,
+    OrderDate,
+    OrderStatus
+FROM RankedOrders
+WHERE RowNum = 1
+ORDER BY CustomerId;
+GO
+
+```
+
+CHALLENGE 17:
+Create a product ranking by Price, from highest to lowest.
+Display ProductName, Price, RANK, and DENSE_RANK.
+
+===============================================================================
+### Lesson 18 — Partition By
+
+===============================================================================
+
+Goal:
+Split rows into groups (partitions) so a window function is calculated
+separately for each group without removing individual rows.
+
+18.1 Count orders per customer without collapsing the result into one row
+
+```sql
+SELECT
+    CustomerId,
+    OrderId,
+    OrderDate,
+    COUNT(*) OVER (PARTITION BY CustomerId) AS TotalOrdersByCustomer
+FROM dbo.Orders
+ORDER BY CustomerId, OrderDate;
+GO
+
+```
+
+18.2 Calculate the total number of units in each order
+
+```sql
+SELECT
+    OrderId,
+    OrderItemId,
+    ProductId,
+    Quantity,
+    SUM(Quantity) OVER (PARTITION BY OrderId) AS TotalUnitsInOrder
+FROM dbo.OrderItems
+ORDER BY OrderId, OrderItemId;
+GO
+
+```
+
+18.3 Rank products by price within each stock group
+
+```sql
+;WITH ProductsByStock AS
+(
+    SELECT
+        ProductId,
+        ProductName,
+        Price,
+        StockQuantity,
+        CASE
+            WHEN StockQuantity = 0 THEN 'Out of stock'
+            WHEN StockQuantity <= 10 THEN 'Low stock'
+            ELSE 'Available stock'
+        END AS StockGroup
+    FROM dbo.Products
+)
+SELECT
+    ProductName,
+    Price,
+    StockGroup,
+    ROW_NUMBER() OVER
+    (
+        PARTITION BY StockGroup
+        ORDER BY Price DESC, ProductId
+    ) AS PositionWithinStockGroup
+FROM ProductsByStock
+ORDER BY StockGroup, PositionWithinStockGroup;
+GO
+
+```
+
+CHALLENGE 18:
+Display OrderId, ProductId, Quantity, and the total number of units per order.
+Use SUM(Quantity) OVER (PARTITION BY OrderId).
+
+===============================================================================
+### Lesson 19 — Advanced Join Queries
+
+===============================================================================
+
+Goal:
+Combine JOINs, aggregations, and correlated queries to answer questions
+that are closer to real-world scenarios.
+
+19.1 Detailed report: customer, order, product, and item value
+
+```sql
+SELECT
+    C.FullName,
+    O.OrderId,
+    O.OrderDate,
+    O.OrderStatus,
+    P.ProductName,
+    OI.Quantity,
+    OI.UnitPrice,
+    OI.Quantity * OI.UnitPrice AS LineTotal
+FROM dbo.Customers AS C
+INNER JOIN dbo.Orders AS O
+    ON O.CustomerId = C.CustomerId
+INNER JOIN dbo.OrderItems AS OI
+    ON OI.OrderId = O.OrderId
+INNER JOIN dbo.Products AS P
+    ON P.ProductId = OI.ProductId
+ORDER BY O.OrderDate DESC, O.OrderId;
+GO
+
+```
+
+19.2 Customers with no orders: LEFT JOIN with IS NULL
+
+```sql
+SELECT
+    C.CustomerId,
+    C.FullName,
+    C.Email
+FROM dbo.Customers AS C
+LEFT JOIN dbo.Orders AS O
+    ON O.CustomerId = C.CustomerId
+WHERE O.OrderId IS NULL
+ORDER BY C.FullName;
+GO
+
+```
+
+19.3 Number of orders and total spending per customer
+
+```sql
+;WITH CustomerPurchases AS
+(
+    SELECT
+        O.CustomerId,
+        COUNT(DISTINCT O.OrderId) AS TotalOrders,
+        SUM(OI.Quantity * OI.UnitPrice) AS TotalSpent
+    FROM dbo.Orders AS O
+    INNER JOIN dbo.OrderItems AS OI
+        ON OI.OrderId = O.OrderId
+    GROUP BY O.CustomerId
+)
+SELECT
+    C.CustomerId,
+    C.FullName,
+    COALESCE(CP.TotalOrders, 0) AS TotalOrders,
+    COALESCE(CP.TotalSpent, 0) AS TotalSpent
+FROM dbo.Customers AS C
+LEFT JOIN CustomerPurchases AS CP
+    ON CP.CustomerId = C.CustomerId
+ORDER BY TotalSpent DESC, C.FullName;
+GO
+
+```
+
+19.4 OUTER APPLY: latest order for each customer, when one exists
+
+```sql
+SELECT
+    C.CustomerId,
+    C.FullName,
+    LastOrder.OrderId,
+    LastOrder.OrderDate,
+    LastOrder.OrderStatus
+FROM dbo.Customers AS C
+OUTER APPLY
+(
+    SELECT TOP (1)
+        O.OrderId,
+        O.OrderDate,
+        O.OrderStatus
+    FROM dbo.Orders AS O
+    WHERE O.CustomerId = C.CustomerId
+    ORDER BY O.OrderDate DESC, O.OrderId DESC
+) AS LastOrder
+ORDER BY C.FullName;
+GO
+
+```
+
+Note:
+- CROSS APPLY removes rows from the left-side source when the applied
+subquery returns no rows.
+- OUTER APPLY keeps rows from the left-side source and returns NULL for
+the applied expression's columns when there is no match.
+
+CHALLENGE 19:
+Create a report with all customers, including customers without orders,
+showing FullName, order count, and total spending.
+Use LEFT JOIN and aggregation. Avoid counting duplicated order-item rows
+as separate orders.
+
+===============================================================================
+### Lesson 20 — Pagination With Offset And Fetch
+
+===============================================================================
+
+Goal:
+Return query results in pages, a common feature in APIs and web applications.
+
+Pagination requires ORDER BY to define a consistent sort order.
+OFFSET specifies how many rows to skip.
+FETCH NEXT specifies how many rows to return.
+
+20.1 First page: 3 products
+
+```sql
+SELECT
+    ProductId,
+    ProductName,
+    Price
+FROM dbo.Products
+ORDER BY ProductId
+OFFSET 0 ROWS
+FETCH NEXT 3 ROWS ONLY;
+GO
+
+```
+
+20.2 Second page: 3 products
+
+```sql
+SELECT
+    ProductId,
+    ProductName,
+    Price
+FROM dbo.Products
+ORDER BY ProductId
+OFFSET 3 ROWS
+FETCH NEXT 3 ROWS ONLY;
+GO
+
+```
+
+20.3 Pagination using variables
+
+```sql
+DECLARE @PageNumber INT = 1;
+DECLARE @PageSize INT = 10;
+
+IF @PageNumber < 1 OR @PageSize < 1
+    THROW 50002, 'PageNumber and PageSize must be greater than zero.', 1;
+
+DECLARE @Offset INT = (@PageNumber - 1) * @PageSize;
+
+SELECT
+    ProductId,
+    ProductName,
+    Price,
+    StockQuantity
+FROM dbo.Products
+ORDER BY ProductName, ProductId
+OFFSET @Offset ROWS
+FETCH NEXT @PageSize ROWS ONLY;
+GO
+
+```
+
+20.4 Paginate orders with customer names
+
+```sql
+DECLARE @OrderPageNumber INT = 1;
+DECLARE @OrderPageSize INT = 5;
+
+SELECT
+    O.OrderId,
+    C.FullName,
+    O.OrderDate,
+    O.OrderStatus
+FROM dbo.Orders AS O
+INNER JOIN dbo.Customers AS C
+    ON C.CustomerId = O.CustomerId
+ORDER BY O.OrderDate DESC, O.OrderId DESC
+OFFSET (@OrderPageNumber - 1) * @OrderPageSize ROWS
+FETCH NEXT @OrderPageSize ROWS ONLY;
+GO
+
+```
+
+CHALLENGE 20:
+Write a query to return the third page of customers, with 5 customers per page.
+Sort by FullName and CustomerId.
+Hint: OFFSET = (PageNumber - 1) * PageSize.
+
+===============================================================================
+FINAL REVIEW — MODULE 02
+===============================================================================
+
+After completing this module, you will have practiced:
+
+[ ] CASE WHEN
+[ ] CTEs (Common Table Expressions)
+[ ] UNION and UNION ALL
+[ ] Window Functions
+[ ] ROW_NUMBER, RANK, and DENSE_RANK
+[ ] PARTITION BY
+[ ] Advanced JOINs, LEFT JOIN, and APPLY
+[ ] Pagination with OFFSET and FETCH
+
+KEY CONCEPTS:
+1. CASE WHEN creates conditional values in query results.
+2. A CTE organizes a query and is scoped to the following statement.
+3. UNION removes duplicates; UNION ALL keeps duplicates.
+4. Window Functions calculate over a window without collapsing rows.
+5. PARTITION BY restarts the calculation for each group.
+6. OFFSET/FETCH requires ORDER BY for consistent pagination.
+
+NEXT STEP:
+Review the examples, solve the challenges, and commit the file to GitHub.
+You do not need to modify database tables to complete this module.
+
+===============================================================================
+END OF MODULE 02 — INTERMEDIATE SQL QUERIES
+===============================================================================
 
 --------------------------------------------------------------------------------------------------------------------------------------------------
 <div>
